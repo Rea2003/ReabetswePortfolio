@@ -203,4 +203,116 @@
     release();
   }
 
+  /* ---------- phonograph: background beats (tap to start, stop anytime) ---------- */
+  var phonoPlay = document.getElementById("phono-play");
+  if (phonoPlay) {
+    var beats = {
+      ids: ["FwinPCLH4JI", "WARZpewlA1w"],
+      titles: ["Chords of the City", "I forgave you"],
+      subs: ["Reah23 \u00b7 official music visual", "Reah23 \u00b7 official visualizer \u00b7 sadbeats"],
+      marks: ["A", "B"],
+      idx: 0,
+      on: false
+    };
+    var stage = document.getElementById("phono-stage");
+    var deck = document.getElementById("phono-deck");
+    var hint = document.getElementById("phono-hint");
+    var icon = phonoPlay.querySelector(".phono-icon");
+
+    var failTimer = null;
+
+    function beatStart() {
+      beatStop(true);
+      var id = beats.ids[beats.idx];
+      var f = document.createElement("iframe");
+      f.src = "https://www.youtube.com/embed/" + id + "?autoplay=1&playsinline=1&loop=1&playlist=" + id;
+      f.title = "Background beats \u2014 " + beats.titles[beats.idx];
+      f.allow = "autoplay; encrypted-media; picture-in-picture";
+      stage.appendChild(f);
+      beats.on = true;
+      deck.classList.add("playing");
+      phonoPlay.setAttribute("aria-pressed", "true");
+      icon.innerHTML = "&#9632;";
+      hint.textContent = "Starting the beats\u2026";
+      var attempts = 0;
+      function settle() {
+        if (!beats.on) return;
+        fetch("https://www.youtube.com/robots.txt", { mode: "no-cors", cache: "no-store" })
+          .then(function () {
+            if (beats.on) hint.textContent = "Playing in the background \u2014 press stop anytime";
+          })
+          .catch(function () {
+            if (!beats.on) return;
+            if (attempts < 1) {
+              attempts += 1;
+              failTimer = setTimeout(settle, 3000);
+              return;
+            }
+            beatStop(true);
+            hint.textContent = "Streaming blocked here \u2014 ";
+            var a = document.createElement("a");
+            a.href = "https://www.youtube.com/watch?v=" + id;
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.textContent = "open the beats on YouTube \u2197";
+            hint.appendChild(a);
+          });
+      }
+      clearTimeout(failTimer);
+      failTimer = setTimeout(settle, 2500);
+    }
+    function beatStop(quiet) {
+      clearTimeout(failTimer);
+      failTimer = null;
+      stage.innerHTML = "";
+      beats.on = false;
+      deck.classList.remove("playing");
+      phonoPlay.setAttribute("aria-pressed", "false");
+      icon.innerHTML = "&#9654;";
+      if (!quiet) hint.textContent = "Stopped \u2014 tap play to bring the beats back";
+    }
+    phonoPlay.addEventListener("click", function () {
+      if (beats.on) beatStop(false); else beatStart();
+    });
+    document.getElementById("phono-next").addEventListener("click", function () {
+      beats.idx = (beats.idx + 1) % beats.ids.length;
+      document.getElementById("phono-title").textContent = beats.titles[beats.idx];
+      document.getElementById("phono-sub").textContent = beats.subs[beats.idx];
+      document.getElementById("phono-label").textContent = beats.marks[beats.idx];
+      if (beats.on) beatStart();
+      else hint.textContent = "Loaded: " + beats.titles[beats.idx] + " \u2014 tap play";
+    });
+  }
+
+  /* ---------- shorts: tap to play inline, tap \u00d7 to stop ---------- */
+  document.querySelectorAll(".short-card").forEach(function (card) {
+    function openShort() {
+      if (card.classList.contains("playing")) return;
+      var media = card.querySelector(".short-media");
+      var f = document.createElement("iframe");
+      f.src = "https://www.youtube.com/embed/" + card.getAttribute("data-vid") + "?autoplay=1&playsinline=1";
+      f.title = card.querySelector(".short-title").textContent.trim();
+      f.allow = "autoplay; encrypted-media; picture-in-picture";
+      media.appendChild(f);
+      card.classList.add("playing");
+    }
+    card.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest(".short-stop")) return;
+      e.preventDefault();
+      openShort();
+    });
+    card.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openShort(); }
+    });
+    var stopBtn = card.querySelector(".short-stop");
+    if (stopBtn) {
+      stopBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var fr = card.querySelector(".short-media iframe");
+        if (fr) fr.remove();
+        card.classList.remove("playing");
+      });
+    }
+  });
+
 })();
